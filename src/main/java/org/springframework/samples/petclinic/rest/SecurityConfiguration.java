@@ -25,64 +25,49 @@ public class SecurityConfiguration {
     @Value("${petclinic.security.enable:false}")
     private boolean securityEnabled;
     
-    /**
-     * PasswordEncoder dùng BCrypt - mã hoá mật khẩu
-     */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(10);
     }
     
-    /**
-     * AuthenticationManager - quản lý xác thực
-     */
     @Bean
     public AuthenticationManager authenticationManager(
             AuthenticationConfiguration authenticationConfiguration) throws Exception {
         return authenticationConfiguration.getAuthenticationManager();
     }
     
-    /**
-     * Cấu hình SecurityFilterChain - DÙNG LAMBDA DSL CHO SPRING BOOT 3.x
-     */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         
+        // NẾU SECURITY BỊ TẮT → TẤT CẢ API ĐỀU CÔNG KHAI
         if (!securityEnabled) {
-            // Nếu security bị tắt, cho phép tất cả
             http.csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.disable())
                 .authorizeHttpRequests(authz -> authz
-                    .anyRequest().permitAll()
+                    .anyRequest().permitAll()  // ← API mở toang
                 );
             return http.build();
         }
         
-        // Cấu hình security khi bật - DÙNG LAMBDA DSL
+        // ===== NẾU SECURITY BẬT → API CẦN TOKEN =====
         http
-            // Tắt CSRF (Cross-Site Request Forgery) - API stateless không cần
             .csrf(csrf -> csrf.disable())
-            
-            // Cấu hình CORS (Cross-Origin Resource Sharing)
             .cors(cors -> cors.disable())
-            
-            // Cấu hình phân quyền cho từng endpoint
             .authorizeHttpRequests(authz -> authz
-                // Cho phép truy cập không cần xác thực
+                // CHỈ NHỮNG API NÀY MỚI ĐƯỢC PHÉP KHÔNG CẦN TOKEN
                 .requestMatchers("/api/login").permitAll()
                 .requestMatchers("/h2-console/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
-                // Các API còn lại cần xác thực
+                
+                // TẤT CẢ API CÒN LẠI ĐỀU CẦN XÁC THỰC
                 .anyRequest().authenticated()
             )
-            
-            // Session management: stateless (không lưu session)
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             );
         
-        // Thêm JWT filter vào trước UsernamePasswordAuthenticationFilter
+        http.headers(headers -> headers.frameOptions(frame -> frame.disable()));
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         
         return http.build();

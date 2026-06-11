@@ -1,0 +1,165 @@
+openapi: 3.0.3
+info:
+  title: Spring PetClinic REST API - Security Module
+  description: API Contract mapping out the JWT authentication, authorization, and token refresh workflows.
+  version: 1.0.0
+servers:
+  - url: http://localhost:9966/petclinic/api
+    description: Local Development Server
+
+paths:
+  # ----------------------------------------------------
+  # WORKFLOW 1: LOGIN & TOKEN ISSUANCE
+  # ----------------------------------------------------
+  /auth/login:
+    post:
+      summary: Authenticate User & Issue Tokens
+      description: Public endpoint. Submits user credentials to verify and generate fresh Access and Refresh tokens.
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authentication successful. Tokens issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Bad Request (Invalid input payload architecture)
+        '401':
+          description: Unauthorized (Invalid username or password)
+
+  # ----------------------------------------------------
+  # WORKFLOW 3: REFRESH ACCESS TOKEN
+  # ----------------------------------------------------
+  /auth/refresh:
+    post:
+      summary: Refresh Expired Access Token
+      description: Public endpoint. Validates a long-lived Refresh Token to issue a brand-new short-lived Access Token.
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+      responses:
+        '200':
+          description: Access Token refreshed successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefreshResponse'
+        '403':
+          description: Forbidden (Refresh Token is expired, invalid, or manually revoked by system admin)
+
+  # ----------------------------------------------------
+  # WORKFLOW 2: PROTECTED API REQUEST (Example: Pets Ecosystem)
+  # ----------------------------------------------------
+  /pets:
+    get:
+      summary: Get List of Registered Pets
+      description: Protected endpoint. Requires a valid Access Token inside the Authorization Header with correct privileges.
+      operationId: getPets
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of pets retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PetResponse'
+        '401':
+          description: Unauthorized (Access Token missing, invalid, or expired)
+        '403':
+          description: Forbidden (Authenticated but lacking required role, e.g., needs OWNER_ADMIN)
+
+components:
+  # ----------------------------------------------------
+  # SECURITY DEFINITIONS (The Gatekeeper)
+  # ----------------------------------------------------
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Input your short-lived Access Token here. Format should be `Bearer <Your_Access_Token>`.
+
+  # ----------------------------------------------------
+  # REUSABLE DATA SCHEMAS (Entities)
+  # ----------------------------------------------------
+  schemas:
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: admin_user
+        password:
+          type: string
+          format: password
+          example: SuperSecretP@ssword123
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: Short-lived token used for system authorization (Valid for 15 mins).
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        refreshToken:
+          type: string
+          description: Long-lived token used solely to request new Access Tokens (Valid for 7 days).
+          example: d3Y4OWg3MThkOWg4MWhkOWg4MWg3MWg4MWRn...
+        tokenType:
+          type: string
+          example: Bearer
+
+    TokenRefreshRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          example: d3Y4OWg3MThkOWg4MWhkOWg4MWg3MWg4MWRn...
+
+    TokenRefreshResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: Brand new Access Token issued to resume transactions.
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        tokenType:
+          type: string
+          example: Bearer
+
+    PetResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        name:
+          type: string
+          example: Leo
+        birthDate:
+          type: string
+          format: date
+          example: "2024-09-07"
+        type:
+          type: string
+          example: cat

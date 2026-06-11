@@ -1,0 +1,165 @@
+openapi: 3.0.3
+info:
+  title: Hệ Thống Spring PetClinic REST API - Module Bảo Mật
+  description: Hợp đồng API định nghĩa chi tiết các luồng nghiệp vụ xác thực người dùng, phân quyền bằng JWT và cơ chế làm mới token.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/api
+    description: Máy chủ chạy môi trường Thử nghiệm/Phát triển (Local)
+
+paths:
+  # ----------------------------------------------------
+  # LUỒNG 1: ĐĂNG NHẬP & CẤP TOKEN
+  # ----------------------------------------------------
+  /auth/login:
+    post:
+      summary: Xác thực Người dùng & Cấp mã Token
+      description: Endpoint công khai. Gửi thông tin tài khoản để xác thực, hệ thống sẽ cấp cặp mã Access Token và Refresh Token mới.
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Đăng nhập thành công. Đã cấp các mã Token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Yêu cầu không hợp lệ (Dữ liệu gửi lên sai cấu trúc định dạng)
+        '401':
+          description: Không có quyền truy cập (Sai tài khoản hoặc mật khẩu)
+
+  # ----------------------------------------------------
+  # LUỒNG 3: CẤP LẠI ACCESS TOKEN (LÀM MỚI TOKEN)
+  # ----------------------------------------------------
+  /auth/refresh:
+    post:
+      summary: Làm mới Access Token đã hết hạn
+      description: Endpoint công khai. Kiểm tra tính hợp lệ của Refresh Token (hạn dài) để cấp lại một Access Token (hạn ngắn) mới.
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+      responses:
+        '200':
+          description: Làm mới Access Token thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefreshResponse'
+        '403':
+          description: Bị cấm truy cập (Refresh Token đã hết hạn, không hợp lệ hoặc đã bị hệ thống thu hồi)
+
+  # ----------------------------------------------------
+  # LUỒNG 2: GỌI API CHỨA NGHIỆP VỤ (Ví dụ mẫu: Quản lý Thú cưng)
+  # ----------------------------------------------------
+  /pets:
+    get:
+      summary: Lấy danh sách Thú cưng đã đăng ký
+      description: Endpoint yêu cầu bảo mật. Bắt buộc phải đính kèm Access Token hợp lệ và có quyền hạn tương ứng trong Header.
+      operationId: getPets
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Lấy danh sách thú cưng thành công.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PetResponse'
+        '401':
+          description: Không có quyền truy cập (Access Token bị thiếu, không đúng hoặc đã hết hạn)
+        '403':
+          description: Bị từ chối truy cập (Đã xác thực nhưng tài khoản không đủ quyền hạn, ví dụ cần quyền OWNER_ADMIN)
+
+components:
+  # ----------------------------------------------------
+  # ĐỊNH NGHĨA PHƯƠNG THỨC BẢO MẬT (Cổng kiểm soát)
+  # ----------------------------------------------------
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Nhập mã Access Token (hạn ngắn) của bạn vào đây. Định dạng chuẩn là `Bearer <Mã_Token_Của_Bạn>`.
+
+  # ----------------------------------------------------
+  # ĐỊNH NGHĨA CẤU TRÚC DỮ LIỆU TÁI SỬ DỤNG (Schemas/DTO)
+  # ----------------------------------------------------
+  schemas:
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: admin_user
+        password:
+          type: string
+          format: password
+          example: MậtKhẩuBảoMật123
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: Mã token hạn ngắn dùng để gọi các API nghiệp vụ hệ thống (Có hiệu lực trong 15 phút).
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        refreshToken:
+          type: string
+          description: Mã token hạn dài chỉ dùng duy nhất cho việc cấp lại Access Token mới (Có hiệu lực trong 7 ngày).
+          example: d3Y4OWg3MThkOWg4MWhkOWg4MWg3MWg4MWRn...
+        tokenType:
+          type: string
+          example: Bearer
+
+    TokenRefreshRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          example: d3Y4OWg3MThkOWg4MWhkOWg4MWg3MWg4MWRn...
+
+    TokenRefreshResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: Mã Access Token mới tinh được cấp lại để tiếp tục thực hiện các phiên làm việc.
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        tokenType:
+          type: string
+          example: Bearer
+
+    PetResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        name:
+          type: string
+          example: MeoMeo
+        birthDate:
+          type: string
+          format: date
+          example: "2024-09-07"
+        type:
+          type: string
+          example: mèo

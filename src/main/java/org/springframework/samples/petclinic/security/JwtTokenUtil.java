@@ -11,7 +11,9 @@ import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
+import javax.crypto.SecretKey;
 
 @Component
 public class JwtTokenUtil {
@@ -23,12 +25,16 @@ public class JwtTokenUtil {
     // Lấy thời gian hết hạn từ application.properties
     @Value("${jwt.expiration}")
     private Long expiration;
+
+    // Lấy thời gian hết hạn của refresh token từ application.properties
+    @Value("${jwt.refresh-expiration}")
+    private Long refreshExpiration;
     
     /**
      * Lấy secret key đã được chuyển thành dạng Key object
      * Giải thích: Keys.hmacShaKeyFor() - chuyển chuỗi secret thành key dùng cho HMAC-SHA
      */
-    private Key getSigningKey() {
+    private SecretKey getSigningKey() {
         byte[] keyBytes = secret.getBytes();
         return Keys.hmacShaKeyFor(keyBytes);
     }
@@ -64,11 +70,11 @@ public class JwtTokenUtil {
      * Nếu token hết hạn hoặc bị sửa đổi, sẽ ném exception
      */
     private Claims getAllClaimsFromToken(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(getSigningKey())  // Dùng secret key để giải mã
+        return Jwts.parser()
+                .verifyWith(getSigningKey())  // Dùng secret key để giải mã
                 .build()
-                .parseClaimsJws(token)           // Parse token
-                .getBody();                       // Lấy payload (claims)
+                .parseSignedClaims(token)           // Parse token
+                .getPayload();                       // Lấy payload (claims)
     }
     
     /**
@@ -102,11 +108,11 @@ public class JwtTokenUtil {
         Date expiryDate = new Date(now.getTime() + expiration);
         
         return Jwts.builder()
-                .setClaims(claims)                    // Set claims
-                .setSubject(subject)                  // Set username
-                .setIssuedAt(now)                     // Thời gian tạo
-                .setExpiration(expiryDate)            // Thời gian hết hạn
-                .signWith(getSigningKey(), SignatureAlgorithm.HS512)  // Ký token
+                .claims(claims)                    // Set claims
+                .subject(subject)                  // Set username
+                .issuedAt(now)                     // Thời gian tạo
+                .expiration(expiryDate)            // Thời gian hết hạn
+                .signWith(getSigningKey())  // Ký token
                 .compact();                           // Tạo chuỗi token
     }
     
@@ -117,5 +123,21 @@ public class JwtTokenUtil {
     public Boolean validateToken(String token, UserDetails userDetails) {
         final String username = getUsernameFromToken(token);
         return (username.equals(userDetails.getUsername()) && !isTokenExpired(token));
+    }
+
+    /**
+     * Sinh refresh token mới
+     * Refresh token là một chuỗi ngẫu nhiên (opaque), không phải JWT,
+     * được lưu trong database để có thể thu hồi (revoke) khi cần.
+     */
+    public String generateRefreshToken() {
+        return UUID.randomUUID().toString();
+    }
+
+    /**
+     * Lấy thời gian sống (ms) của refresh token, dùng để tính expiry date khi lưu DB
+     */
+    public Long getRefreshExpiration() {
+        return refreshExpiration;
     }
 }

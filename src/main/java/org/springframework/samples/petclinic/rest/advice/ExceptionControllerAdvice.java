@@ -35,6 +35,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Global Exception handler for REST controllers.
@@ -84,6 +85,24 @@ public class ExceptionControllerAdvice {
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
         ProblemDetail detail = this.detailBuild(e, status, request.getRequestURL(), ERROR_UNEXPECTED);
         return ResponseEntity.status(status).body(detail);
+    }
+
+    /**
+     * Handles {@link ResponseStatusException} thrown explicitly by controllers (e.g. invalid/expired refresh token),
+     * preserving the HTTP status and reason supplied by the controller.
+     *
+     * @param e The {@link ResponseStatusException} to be handled
+     * @param request {@link HttpServletRequest} object referring to the current request.
+     * @return A {@link ResponseEntity} containing the error information and the status from the exception.
+     */
+    @ExceptionHandler(ResponseStatusException.class)
+    @ResponseBody
+    public ResponseEntity<ProblemDetail> handleResponseStatusException(ResponseStatusException e, HttpServletRequest request) {
+        logger.warn("Request rejected at {} {}: {}", request.getMethod(), request.getRequestURI(), e.getReason());
+        HttpStatus status = HttpStatus.valueOf(e.getStatusCode().value());
+        String detail = e.getReason() != null ? e.getReason() : status.getReasonPhrase();
+        ProblemDetail problemDetail = this.detailBuild(e, status, request.getRequestURL(), detail);
+        return ResponseEntity.status(status).body(problemDetail);
     }
 
     /**

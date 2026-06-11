@@ -22,11 +22,16 @@ public class JwtResponse {
     @Schema(description = "Danh sách quyền của user", example = "[\"OWNER_ADMIN\", \"VET_ADMIN\"]")
     @JsonProperty("roles")
     private List<String> roles;
-    
-    public JwtResponse(String token, String username, List<String> roles) {
+
+    @Schema(description = "Refresh token - dùng để lấy access token mới khi access token hết hạn", requiredMode = Schema.RequiredMode.REQUIRED)
+    @JsonProperty("refreshToken")
+    private String refreshToken;
+
+    public JwtResponse(String token, String username, List<String> roles, String refreshToken) {
         this.token = token;
         this.username = username;
         this.roles = roles;
+        this.refreshToken = refreshToken;
     }
     
     // Getters và Setters
@@ -57,8 +62,16 @@ public class JwtResponse {
     public List<String> getRoles() {
         return roles;
     }
-    
+
     public void setRoles(List<String> roles) {
         this.roles = roles;
+    }
+
+    public String getRefreshToken() {
+        return refreshToken;
+    }
+
+    public void setRefreshToken(String refreshToken) {
+        this.refreshToken = refreshToken;
     }
 }

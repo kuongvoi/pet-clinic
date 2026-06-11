@@ -55,7 +55,7 @@ public class SecurityConfiguration {
             .cors(cors -> cors.disable())
             .authorizeHttpRequests(authz -> authz
                 // CHỈ NHỮNG API NÀY MỚI ĐƯỢC PHÉP KHÔNG CẦN TOKEN
-                .requestMatchers("/api/login").permitAll()
+                .requestMatchers("/api/login", "/api/refresh-token", "/api/logout").permitAll()
                 .requestMatchers("/h2-console/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()

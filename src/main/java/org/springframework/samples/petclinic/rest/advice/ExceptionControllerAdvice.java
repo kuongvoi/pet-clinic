@@ -30,11 +30,13 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.samples.petclinic.rest.controller.BindingErrorsResponse;
 import org.springframework.samples.petclinic.rest.dto.ValidationMessageDto;
+import org.springframework.samples.petclinic.security.TokenExpiredException;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Global Exception handler for REST controllers.
@@ -83,6 +85,56 @@ public class ExceptionControllerAdvice {
         logger.error("Unexpected error at {} {}", request.getMethod(), request.getRequestURI(), e);
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
         ProblemDetail detail = this.detailBuild(e, status, request.getRequestURL(), ERROR_UNEXPECTED);
+        return ResponseEntity.status(status).body(detail);
+    }
+
+    /**
+     * Handles {@link ResponseStatusException} thrown explicitly by controllers (e.g. invalid/expired refresh token),
+     * preserving the HTTP status and reason supplied by the controller.
+     *
+     * @param e The {@link ResponseStatusException} to be handled
+     * @param request {@link HttpServletRequest} object referring to the current request.
+     * @return A {@link ResponseEntity} containing the error information and the status from the exception.
+     */
+    @ExceptionHandler(ResponseStatusException.class)
+    @ResponseBody
+    public ResponseEntity<ProblemDetail> handleResponseStatusException(ResponseStatusException e, HttpServletRequest request) {
+        logger.warn("Request rejected at {} {}: {}", request.getMethod(), request.getRequestURI(), e.getReason());
+        HttpStatus status = HttpStatus.valueOf(e.getStatusCode().value());
+        String detail = e.getReason() != null ? e.getReason() : status.getReasonPhrase();
+        ProblemDetail problemDetail = this.detailBuild(e, status, request.getRequestURL(), detail);
+        return ResponseEntity.status(status).body(problemDetail);
+    }
+
+    /**
+     * Handles {@link SecurityException} thrown for invalid, revoked or unauthorized refresh tokens / accounts.
+     *
+     * @param e The {@link SecurityException} to be handled
+     * @param request {@link HttpServletRequest} object referring to the current request.
+     * @return A {@link ResponseEntity} containing the error information and a 401 Unauthorized status.
+     */
+    @ExceptionHandler(SecurityException.class)
+    @ResponseBody
+    public ResponseEntity<ProblemDetail> handleSecurityException(SecurityException e, HttpServletRequest request) {
+        logger.warn("Security check failed at {} {}: {}", request.getMethod(), request.getRequestURI(), e.getMessage());
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+        ProblemDetail detail = this.detailBuild(e, status, request.getRequestURL(), e.getMessage());
+        return ResponseEntity.status(status).body(detail);
+    }
+
+    /**
+     * Handles {@link TokenExpiredException} thrown when a refresh token has expired.
+     *
+     * @param e The {@link TokenExpiredException} to be handled
+     * @param request {@link HttpServletRequest} object referring to the current request.
+     * @return A {@link ResponseEntity} containing the error information and a 401 Unauthorized status.
+     */
+    @ExceptionHandler(TokenExpiredException.class)
+    @ResponseBody
+    public ResponseEntity<ProblemDetail> handleTokenExpiredException(TokenExpiredException e, HttpServletRequest request) {
+        logger.warn("Token expired at {} {}: {}", request.getMethod(), request.getRequestURI(), e.getMessage());
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+        ProblemDetail detail = this.detailBuild(e, status, request.getRequestURL(), e.getMessage());
         return ResponseEntity.status(status).body(detail);
     }
 

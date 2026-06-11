@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "defaultMode": "ask",
+    "deny": {
+      "Read": [
+        "**/target/**",
+        "**/.git/**",
+        "src/test/**",
+        "!(src/main/**|pom.xml)"
+      ],
+      "Grep": [
+        "**/target/**",
+        "**/.git/**",
+        "src/test/**",
+        "!(src/main/**|pom.xml)"
+      ],
+      "Glob": [
+        "**/target/**",
+        "**/.git/**",
+        "src/test/**",
+        "!(src/main/**|pom.xml)"
+      ]

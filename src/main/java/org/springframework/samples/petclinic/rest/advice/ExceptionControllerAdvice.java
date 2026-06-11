@@ -30,6 +30,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.samples.petclinic.rest.controller.BindingErrorsResponse;
 import org.springframework.samples.petclinic.rest.dto.ValidationMessageDto;
+import org.springframework.samples.petclinic.security.TokenExpiredException;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -103,6 +104,38 @@ public class ExceptionControllerAdvice {
         String detail = e.getReason() != null ? e.getReason() : status.getReasonPhrase();
         ProblemDetail problemDetail = this.detailBuild(e, status, request.getRequestURL(), detail);
         return ResponseEntity.status(status).body(problemDetail);
+    }
+
+    /**
+     * Handles {@link SecurityException} thrown for invalid, revoked or unauthorized refresh tokens / accounts.
+     *
+     * @param e The {@link SecurityException} to be handled
+     * @param request {@link HttpServletRequest} object referring to the current request.
+     * @return A {@link ResponseEntity} containing the error information and a 401 Unauthorized status.
+     */
+    @ExceptionHandler(SecurityException.class)
+    @ResponseBody
+    public ResponseEntity<ProblemDetail> handleSecurityException(SecurityException e, HttpServletRequest request) {
+        logger.warn("Security check failed at {} {}: {}", request.getMethod(), request.getRequestURI(), e.getMessage());
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+        ProblemDetail detail = this.detailBuild(e, status, request.getRequestURL(), e.getMessage());
+        return ResponseEntity.status(status).body(detail);
+    }
+
+    /**
+     * Handles {@link TokenExpiredException} thrown when a refresh token has expired.
+     *
+     * @param e The {@link TokenExpiredException} to be handled
+     * @param request {@link HttpServletRequest} object referring to the current request.
+     * @return A {@link ResponseEntity} containing the error information and a 401 Unauthorized status.
+     */
+    @ExceptionHandler(TokenExpiredException.class)
+    @ResponseBody
+    public ResponseEntity<ProblemDetail> handleTokenExpiredException(TokenExpiredException e, HttpServletRequest request) {
+        logger.warn("Token expired at {} {}: {}", request.getMethod(), request.getRequestURI(), e.getMessage());
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+        ProblemDetail detail = this.detailBuild(e, status, request.getRequestURL(), e.getMessage());
+        return ResponseEntity.status(status).body(detail);
     }
 
     /**

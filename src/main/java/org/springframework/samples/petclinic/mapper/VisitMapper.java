@@ -11,7 +11,7 @@ import java.util.Collection;
 /**
  * Map Visit & VisitDto using mapstruct
  */
-@Mapper(uses = { PetMapper.class, VisitPetSummaryMapper.class, VetMapper.class })
+@Mapper(uses = { VisitPetSummaryMapper.class, VetMapper.class })
 public interface VisitMapper {
 
     @Mapping(source = "petId", target = "pet.id")

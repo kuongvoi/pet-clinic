@@ -18,6 +18,7 @@ package org.springframework.samples.petclinic.model;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotEmpty;
 import java.time.LocalDate;
+import org.springframework.samples.petclinic.model.Vet;
 
 /**
  * Simple JavaBean domain object representing a visit.
@@ -47,6 +48,10 @@ public class Visit extends BaseEntity {
     @ManyToOne
     @JoinColumn(name = "pet_id")
     private Pet pet;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "vet_id")
+    private Vet vet;
 
 
     /**
@@ -109,6 +114,14 @@ public class Visit extends BaseEntity {
      */
     public void setPet(Pet pet) {
         this.pet = pet;
+    }
+
+    public Vet getVet() {
+        return this.vet;
+    }
+
+    public void setVet(Vet vet) {
+        this.vet = vet;
     }
 
 }

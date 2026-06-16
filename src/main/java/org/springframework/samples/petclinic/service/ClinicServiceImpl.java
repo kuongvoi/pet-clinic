@@ -213,8 +213,14 @@ public class ClinicServiceImpl implements ClinicService {
     @Override
     @Transactional
     public void saveVisit(Visit visit) throws DataAccessException {
+        if (visit.getVet() != null && visit.getVet().getId() != null) {
+            Vet vet = vetRepository.findById(visit.getVet().getId());
+            if (vet == null) {
+                throw new ObjectRetrievalFailureException(Vet.class, visit.getVet().getId());
+            }
+            visit.setVet(vet);
+        }
         visitRepository.save(visit);
-
     }
 
     @Override

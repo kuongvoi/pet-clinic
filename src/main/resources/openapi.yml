@@ -2157,6 +2157,35 @@ components:
         - firstName
         - lastName
         - specialties
+    VisitOwnerSummary:
+      title: Visit Owner Summary
+      description: Brief owner info embedded in a visit response.
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int32
+          example: 1
+        firstName:
+          type: string
+          example: Betty
+        lastName:
+          type: string
+          example: Davis
+    VisitPetSummary:
+      title: Visit Pet Summary
+      description: Brief pet info embedded in a visit response.
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int32
+          example: 1
+        name:
+          type: string
+          example: Leo
+        owner:
+          $ref: '#/components/schemas/VisitOwnerSummary'
     VisitFields:
       title: Visit fields
       description: Editable fields of a vet visit.
@@ -2199,6 +2228,22 @@ components:
               format: int32
               minimum: 0
               example: 1
+            vetId:
+              title: Vet ID
+              description: The ID of the vet assigned to this visit.
+              type: integer
+              format: int32
+              minimum: 0
+              example: 1
+              nullable: true
+            pet:
+              description: Pet details for this visit.
+              nullable: true
+              $ref: '#/components/schemas/VisitPetSummary'
+            vet:
+              description: Vet details for this visit.
+              nullable: true
+              $ref: '#/components/schemas/Vet'
           required:
             - id
             - petId
